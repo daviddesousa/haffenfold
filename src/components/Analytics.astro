@@ -1,0 +1,16 @@
+---
+import { site } from '../data/site';
+
+// Only load in production builds, so local development doesn't add to the stats.
+const token = site.cfBeaconToken;
+const enabled = import.meta.env.PROD && token.length > 0;
+---
+
+{enabled && (
+  <script
+    is:inline
+    defer
+    src="https://static.cloudflareinsights.com/beacon.min.js"
+    data-cf-beacon={JSON.stringify({ token })}
+  />
+)}

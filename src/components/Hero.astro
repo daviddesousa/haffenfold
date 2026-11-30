@@ -1,0 +1,121 @@
+---
+interface Props {
+  /** id of the section the "listen" link scrolls to */
+  listenTarget: string;
+  /** id of the dialog the push button opens */
+  dialogId: string;
+}
+
+const { listenTarget, dialogId } = Astro.props;
+---
+
+<header class="hero">
+  <button
+    class="push-button no-select"
+    type="button"
+    aria-haspopup="dialog"
+    aria-controls={dialogId}
+    data-opens-dialog={dialogId}
+  >
+    BORED
+  </button>
+  <a class="listen" href={`#${listenTarget}`}>
+    <span class="listen__light">list</span>en
+  </a>
+</header>
+
+<style>
+  .hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    min-height: 100svh;
+    margin: 0 40px;
+  }
+
+  .listen {
+    color: var(--color-ink);
+  }
+
+  .listen__light {
+    color: var(--color-fg);
+  }
+
+  /* Silver arcade push button */
+  .push-button {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    margin: 1em;
+    border: 0;
+    border-radius: 50%;
+    outline: none;
+    background-color: var(--color-silver);
+    color: var(--color-ink);
+    font-weight: var(--weight-bold);
+    cursor: pointer;
+    transition: box-shadow var(--duration-fast);
+    box-shadow:
+      inset 0 2.5px 0 #cccccc,
+      inset 0 -2.5px 0 #b3b3b3,
+      inset 0 0 0 2.5px #b8b8b8,
+      inset 0 0 0 6.66px #c0c0c0,
+      inset 0 0 0 8px #8c8c8c,
+      inset 0 0 0 8.69px #404040,
+      inset 0 0 0 10.66px rgb(255 255 255 / 0.7),
+      inset 0 0 0 14.54px #c0c0c0,
+      inset 0 32px 10.66px #b3b3b3,
+      inset 0 0 8px 13.33px #a6a6a6,
+      0 4px 0 rgb(0 0 0 / 0.3);
+  }
+
+  .push-button:focus-visible {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 4px;
+  }
+
+  .push-button::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 8px;
+    width: 64px;
+    height: 64px;
+    border: solid rgb(0 0 0 / 0.3);
+    border-width: 0 0 5.33px;
+    border-radius: 50%;
+    transition-duration: var(--duration-fast);
+  }
+
+  .push-button:active {
+    background-color: #bababa;
+  }
+
+  .push-button:active::after {
+    bottom: 9.33px;
+    border-width: 0;
+  }
+
+  .push-button:active,
+  .push-button:hover {
+    box-shadow:
+      inset 0 2.5px 0 #cccccc,
+      inset 0 -2.5px 0 #b3b3b3,
+      inset 0 0 0 2.5px #b8b8b8,
+      inset 0 0 0 6.66px #c0c0c0,
+      inset 0 0 0 8px #8c8c8c,
+      inset 0 0 0 9.41px #666666,
+      inset 0 0 0 10.66px rgb(255 255 255 / 0.2),
+      inset 0 0 0 14.54px #bababa,
+      inset 0 32px 10.66px #ababab,
+      inset 0 0 8px 13.33px #999999,
+      0 4px 0 rgb(0 0 0 / 0.3);
+  }
+
+  @media (hover: hover) {
+    .push-button:hover {
+      background-color: #bababa;
+    }
+  }
+</style>

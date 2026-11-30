@@ -1,0 +1,31 @@
+---
+/**
+ * Music player embed (Spotify / Apple Music).
+ * Phase 2 will turn this into a lightweight styled card that loads the iframe on tap.
+ */
+interface Props {
+  src: string;
+  title: string;
+  height?: number;
+}
+
+const { src, title, height = 470 } = Astro.props;
+---
+
+<iframe
+  {src}
+  {title}
+  width="100%"
+  {height}
+  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+  allowfullscreen
+  loading="lazy"
+></iframe>
+
+<style>
+  iframe {
+    width: 100%;
+    border: 0;
+    border-radius: var(--radius-md);
+  }
+</style>

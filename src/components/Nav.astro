@@ -1,0 +1,55 @@
+---
+import { navLinks } from '../data/site';
+---
+
+<nav aria-label="Social and contact">
+  <ul class="menu">
+    {navLinks.map((link) => (
+      <li>
+        <a
+          href={link.href}
+          {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        >
+          {link.label}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  nav {
+    position: fixed;
+    top: 15px;
+    inset-inline: 10px;
+    z-index: var(--z-nav);
+  }
+
+  .menu {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .menu li {
+    margin: 0 10px 10px;
+  }
+
+  @media (min-width: 536px) {
+    nav {
+      top: 30px;
+      left: 40px;
+      right: auto;
+    }
+
+    .menu {
+      justify-content: flex-start;
+      gap: 25px;
+    }
+
+    .menu li {
+      margin: 0;
+    }
+  }
+</style>
