@@ -1,0 +1,54 @@
+---
+import '../styles/global.css';
+
+import { Font, getImage } from 'astro:assets';
+import Analytics from '../components/Analytics.astro';
+import { site } from '../data/site';
+import background from '../assets/images/background.jpeg';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title = site.name, description = site.description } = Astro.props;
+
+// The background's film grain is part of the look: below ~q70 AVIF smooths it
+// away. q80 is visually identical to the source at ~2/3 the size. The JPEG
+// fallback is the untouched original, so it never loses a generation.
+const bgAvif = await getImage({ src: background, format: 'avif', quality: 80 });
+const bgJpeg = background;
+
+const bgStyle = [
+  `--bg-fallback: url(${bgJpeg.src})`,
+  `--bg-set: image-set(url(${bgAvif.src}) type('image/avif'), url(${bgJpeg.src}) type('image/jpeg'))`,
+].join(';');
+---
+
+<!doctype html>
+<html lang="en" style={bgStyle}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2" />
+    <link rel="manifest" href="/site.webmanifest?v=2" />
+    <link rel="mask-icon" href="/safari-pinned-tab.svg?v=2" color="#5bbad5" />
+    <link rel="shortcut icon" href="/favicon.ico?v=2" />
+    <meta name="msapplication-TileColor" content="#ffffff" />
+    <meta name="theme-color" content="#ffffff" />
+
+    <Font cssVariable="--font-sarabun" preload={[{ weight: 400 }]} />
+    <link rel="preload" as="image" href={bgAvif.src} type="image/avif" />
+    <link rel="preconnect" href="https://open.spotify.com" />
+  </head>
+  <body>
+    <slot />
+    <Analytics />
+  </body>
+</html>

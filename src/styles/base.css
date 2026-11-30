@@ -1,0 +1,75 @@
+/* Element defaults and page-level styling. */
+@layer base {
+  html {
+    background-color: var(--color-bg);
+
+    /* Background image URLs are set inline on <html> by the Base layout */
+    --bg-image: var(--bg-fallback);
+
+    @supports (background-image: image-set(url('x.png') type('image/png'))) {
+      --bg-image: var(--bg-set);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    min-block-size: 100svh;
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    font-weight: var(--weight-regular);
+    color: var(--color-fg);
+
+    /*
+     * Fixed full-screen background. A pseudo-element replaces
+     * `background-attachment: fixed`, which iOS Safari ignores.
+     */
+    &::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      block-size: 100lvh;
+      z-index: var(--z-background);
+      background: var(--bg-image) no-repeat center / cover;
+      pointer-events: none;
+    }
+  }
+
+  :where(a) {
+    color: inherit;
+    text-decoration: none;
+    border-block-end: 1px solid transparent;
+    transition:
+      color var(--duration-instant) ease-in-out,
+      border-color var(--duration-fast) ease-in-out;
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-ink);
+        border-color: var(--color-ink);
+      }
+    }
+  }
+
+  :where(:focus-visible) {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  /*
+   * Honor the OS "reduce motion" setting everywhere. `!important` inside a
+   * layer outranks all normal declarations, including unlayered components.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

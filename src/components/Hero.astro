@@ -1,0 +1,113 @@
+---
+interface Props {
+  /** id of the section the "listen" link scrolls to */
+  listenTarget: string;
+  /** id of the dialog the push button opens */
+  dialogId: string;
+}
+
+const { listenTarget, dialogId } = Astro.props;
+---
+
+<header class="hero">
+  <button
+    class="push-button no-select"
+    type="button"
+    aria-haspopup="dialog"
+    aria-controls={dialogId}
+    data-opens-dialog={dialogId}
+  >
+    BORED
+  </button>
+  <a class="listen" href={`#${listenTarget}`}>
+    <span class="listen__light">list</span>en
+  </a>
+</header>
+
+<style>
+  .hero {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: center;
+    min-block-size: 100svh;
+    margin-inline: 40px;
+  }
+
+  .listen {
+    color: var(--color-ink);
+  }
+
+  .listen__light {
+    color: var(--color-fg);
+  }
+
+  /* Silver arcade push button */
+  .push-button {
+    --shadow-rest:
+      inset 0 2.5px 0 #cccccc, inset 0 -2.5px 0 #b3b3b3, inset 0 0 0 2.5px #b8b8b8,
+      inset 0 0 0 6.66px #c0c0c0, inset 0 0 0 8px #8c8c8c, inset 0 0 0 8.69px #404040,
+      inset 0 0 0 10.66px rgb(255 255 255 / 0.7), inset 0 0 0 14.54px #c0c0c0,
+      inset 0 32px 10.66px #b3b3b3, inset 0 0 8px 13.33px #a6a6a6, 0 4px 0 rgb(0 0 0 / 0.3);
+    --shadow-pressed:
+      inset 0 2.5px 0 #cccccc, inset 0 -2.5px 0 #b3b3b3, inset 0 0 0 2.5px #b8b8b8,
+      inset 0 0 0 6.66px #c0c0c0, inset 0 0 0 8px #8c8c8c, inset 0 0 0 9.41px #666666,
+      inset 0 0 0 10.66px rgb(255 255 255 / 0.2), inset 0 0 0 14.54px #bababa,
+      inset 0 32px 10.66px #ababab, inset 0 0 8px 13.33px #999999, 0 4px 0 rgb(0 0 0 / 0.3);
+
+    position: relative;
+    inline-size: 80px;
+    block-size: 80px;
+    margin: 1em;
+    border: 0;
+    border-radius: 50%;
+    outline: none;
+    background-color: var(--color-silver);
+    color: var(--color-ink);
+    /* Matches the browser's default button text size the original design used */
+    font-size: 0.8333rem;
+    font-weight: var(--weight-bold);
+    cursor: pointer;
+    transition: box-shadow var(--duration-fast);
+    box-shadow: var(--shadow-rest);
+
+    /* The rim's lower lip, which disappears as the button is pressed */
+    &::after {
+      content: '';
+      position: absolute;
+      inset-block-end: 4px;
+      inset-inline-start: 8px;
+      inline-size: 64px;
+      block-size: 64px;
+      border: solid rgb(0 0 0 / 0.3);
+      border-width: 0 0 5.33px;
+      border-radius: 50%;
+      transition-duration: var(--duration-fast);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-fg);
+      outline-offset: 4px;
+    }
+
+    &:hover,
+    &:active {
+      box-shadow: var(--shadow-pressed);
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: #bababa;
+      }
+    }
+
+    &:active {
+      background-color: #bababa;
+
+      &::after {
+        inset-block-end: 9.33px;
+        border-width: 0;
+      }
+    }
+  }
+</style>

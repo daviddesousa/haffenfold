@@ -1,0 +1,53 @@
+---
+import { navLinks } from '../data/site';
+---
+
+<nav aria-label="Social and contact">
+  <ul class="menu">
+    {navLinks.map((link) => (
+      <li>
+        <a
+          href={link.href}
+          {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        >
+          {link.label}
+        </a>
+      </li>
+    ))}
+  </ul>
+</nav>
+
+<style>
+  nav {
+    position: fixed;
+    inset-block-start: 15px;
+    inset-inline: 10px;
+    z-index: var(--z-nav);
+
+    @media (width >= 536px) {
+      inset-block-start: 30px;
+      inset-inline: 40px auto;
+    }
+  }
+
+  .menu {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+
+    & li {
+      margin: 0 10px 10px;
+    }
+
+    @media (width >= 536px) {
+      justify-content: flex-start;
+      /* 25px margin + the word space the original inline-block list had */
+      gap: 1.8rem;
+
+      & li {
+        margin: 0;
+      }
+    }
+  }
+</style>

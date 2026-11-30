@@ -1,0 +1,14 @@
+/*
+ * Global styles, in cascade layers. Order of precedence (lowest first):
+ *
+ *   reset → tokens → base → utilities → (unlayered component <style> blocks)
+ *
+ * Component styles are deliberately left unlayered so they always beat
+ * anything here, regardless of selector specificity.
+ */
+@layer reset, tokens, base, utilities;
+
+@import './reset.css';
+@import './tokens.css';
+@import './base.css';
+@import './utilities.css';
