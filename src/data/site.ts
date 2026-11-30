@@ -11,7 +11,7 @@ export const site = {
    * Find it in Cloudflare dashboard → Analytics & Logs → Web Analytics → site → "Manage site".
    * Leave empty to disable analytics.
    */
-  cfBeaconToken: '',
+  cfBeaconToken: '8fa66f4aee7f42599737aa4258ffec44',
 } as const;
 
 export interface NavLink {
