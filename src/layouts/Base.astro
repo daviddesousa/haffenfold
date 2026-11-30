@@ -15,10 +15,11 @@ interface Props {
 
 const { title = site.name, description = site.description } = Astro.props;
 
-const [bgAvif, bgJpeg] = await Promise.all([
-  getImage({ src: background, format: 'avif', quality: 50 }),
-  getImage({ src: background, format: 'jpeg', quality: 80 }),
-]);
+// The background's film grain is part of the look: below ~q70 AVIF smooths it
+// away. q80 is visually identical to the source at ~2/3 the size. The JPEG
+// fallback is the untouched original, so it never loses a generation.
+const bgAvif = await getImage({ src: background, format: 'avif', quality: 80 });
+const bgJpeg = background;
 
 const bgStyle = [
   `--bg-fallback: url(${bgJpeg.src})`,
