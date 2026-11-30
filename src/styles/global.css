@@ -1,111 +1,14 @@
-@import './tokens.css';
-
-/* Reset */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-* {
-  margin: 0;
-  padding: 0;
-}
-
-img,
-svg,
-iframe {
-  display: block;
-  max-width: 100%;
-}
-
-button {
-  font: inherit;
-  color: inherit;
-}
-
-/* Base */
-html {
-  background-color: var(--color-bg);
-  -webkit-text-size-adjust: 100%;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
-body {
-  min-height: 100svh;
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  font-weight: var(--weight-regular);
-  color: var(--color-fg);
-}
-
 /*
- * Fixed full-screen background. A pseudo-element replaces
- * `background-attachment: fixed`, which iOS Safari ignores.
- * The image URLs come from the layout via --bg-image.
+ * Global styles, in cascade layers. Order of precedence (lowest first):
+ *
+ *   reset → tokens → base → utilities → (unlayered component <style> blocks)
+ *
+ * Component styles are deliberately left unlayered so they always beat
+ * anything here, regardless of selector specificity.
  */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  height: 100lvh;
-  z-index: var(--z-background);
-  background: var(--bg-image) no-repeat center / cover;
-  pointer-events: none;
-}
+@layer reset, tokens, base, utilities;
 
-a {
-  color: inherit;
-  text-decoration: none;
-  border-bottom: 1px solid transparent;
-  transition:
-    color var(--duration-instant) ease-in-out,
-    border-color var(--duration-fast) ease-in-out;
-}
-
-@media (hover: hover) {
-  a:hover {
-    color: var(--color-ink);
-    border-color: var(--color-ink);
-  }
-}
-
-:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-}
-
-/* Honor the OS "reduce motion" setting everywhere */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* Utilities */
-.no-select {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
+@import './reset.css';
+@import './tokens.css';
+@import './base.css';
+@import './utilities.css';

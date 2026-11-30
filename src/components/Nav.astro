@@ -20,9 +20,14 @@ import { navLinks } from '../data/site';
 <style>
   nav {
     position: fixed;
-    top: 15px;
+    inset-block-start: 15px;
     inset-inline: 10px;
     z-index: var(--z-nav);
+
+    @media (width >= 536px) {
+      inset-block-start: 30px;
+      inset-inline: 40px auto;
+    }
   }
 
   .menu {
@@ -30,27 +35,19 @@ import { navLinks } from '../data/site';
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-  }
 
-  .menu li {
-    margin: 0 10px 10px;
-  }
-
-  @media (min-width: 536px) {
-    nav {
-      top: 30px;
-      left: 40px;
-      right: auto;
+    & li {
+      margin: 0 10px 10px;
     }
 
-    .menu {
+    @media (width >= 536px) {
       justify-content: flex-start;
       /* 25px margin + the word space the original inline-block list had */
       gap: 1.8rem;
-    }
 
-    .menu li {
-      margin: 0;
+      & li {
+        margin: 0;
+      }
     }
   }
 </style>

@@ -1,9 +1,7 @@
 ---
-import '@fontsource/sarabun/400.css';
-import '@fontsource/sarabun/700.css';
 import '../styles/global.css';
 
-import { getImage } from 'astro:assets';
+import { Font, getImage } from 'astro:assets';
 import Analytics from '../components/Analytics.astro';
 import { site } from '../data/site';
 import background from '../assets/images/background.jpeg';
@@ -45,6 +43,7 @@ const bgStyle = [
     <meta name="msapplication-TileColor" content="#ffffff" />
     <meta name="theme-color" content="#ffffff" />
 
+    <Font cssVariable="--font-sarabun" preload={[{ weight: 400 }]} />
     <link rel="preload" as="image" href={bgAvif.src} type="image/avif" />
     <link rel="preconnect" href="https://open.spotify.com" />
   </head>
@@ -53,14 +52,3 @@ const bgStyle = [
     <Analytics />
   </body>
 </html>
-
-<style is:global>
-  html {
-    --bg-image: var(--bg-fallback);
-  }
-  @supports (background-image: image-set(url('x.png') type('image/png'))) {
-    html {
-      --bg-image: var(--bg-set);
-    }
-  }
-</style>

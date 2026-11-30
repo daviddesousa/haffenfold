@@ -94,29 +94,29 @@ const icons: Record<Platform, { path: string; hex: string }> = {
   }
 
   .release-dialog {
-    width: min(100vw, 376px);
-    max-height: 100dvh;
+    inline-size: min(100vw, 376px);
+    max-block-size: 100dvh;
     margin: auto;
     border: none;
     background: var(--color-overlay);
     box-shadow: 0 16px 40px rgb(0 0 0 / 0.75);
     overflow-y: auto;
     overscroll-behavior: contain;
-  }
 
-  .release-dialog::backdrop {
-    background: rgb(0 0 0 / 0.5);
+    &::backdrop {
+      background: rgb(0 0 0 / 0.5);
+    }
   }
 
   .close {
     position: absolute;
-    top: 2px;
-    right: 2px;
+    inset-block-start: 2px;
+    inset-inline-end: 2px;
     z-index: 1;
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
+    inline-size: 48px;
+    block-size: 48px;
     border: none;
     border-radius: 50%;
     background: none;
@@ -127,8 +127,8 @@ const icons: Record<Platform, { path: string; hex: string }> = {
   }
 
   .cover {
-    width: 100%;
-    height: auto;
+    inline-size: 100%;
+    block-size: auto;
     aspect-ratio: 1;
   }
 
@@ -142,12 +142,13 @@ const icons: Record<Platform, { path: string; hex: string }> = {
   }
 
   .links {
+    container: links / inline-size;
     list-style: none;
     background: var(--color-surface);
-  }
 
-  .links li + li {
-    border-top: 1px solid rgb(0 0 0 / 0.06);
+    & li + li {
+      border-block-start: 1px solid rgb(0 0 0 / 0.06);
+    }
   }
 
   .link {
@@ -155,10 +156,21 @@ const icons: Record<Platform, { path: string; hex: string }> = {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-md);
-    min-height: 70px;
-    padding: 0 var(--space-md);
+    min-block-size: 70px;
+    padding-inline: var(--space-md);
     border: 0;
     color: var(--color-ink);
+
+    @media (hover: hover) {
+      &:hover {
+        color: var(--color-ink);
+
+        & .action {
+          background: var(--color-ink);
+          color: var(--color-surface);
+        }
+      }
+    }
   }
 
   .platform {
@@ -168,21 +180,21 @@ const icons: Record<Platform, { path: string; hex: string }> = {
     font-size: var(--text-lg);
     font-weight: var(--weight-bold);
     color: var(--brand);
-  }
 
-  .link--applemusic .platform {
-    color: var(--color-ink);
-    font-weight: var(--weight-regular);
+    .link--applemusic & {
+      color: var(--color-ink);
+      font-weight: var(--weight-regular);
+    }
   }
 
   .icon {
-    width: 24px;
-    height: 24px;
+    inline-size: 24px;
+    block-size: 24px;
     fill: var(--brand);
   }
 
   .action {
-    min-width: 100px;
+    min-inline-size: 100px;
     padding: 2px var(--space-sm);
     border: 1px solid var(--color-ink);
     border-radius: var(--radius-sm);
@@ -194,13 +206,10 @@ const icons: Record<Platform, { path: string; hex: string }> = {
       color var(--duration-fast) var(--ease-out);
   }
 
-  @media (hover: hover) {
-    .link:hover {
-      color: var(--color-ink);
-    }
-    .link:hover .action {
-      background: var(--color-ink);
-      color: var(--color-surface);
+  /* On very narrow dialogs, drop the button's minimum width so labels don't wrap */
+  @container links (width < 300px) {
+    .action {
+      min-inline-size: 0;
     }
   }
 </style>
