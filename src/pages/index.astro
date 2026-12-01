@@ -6,17 +6,42 @@ import { spotifyArtistEmbed } from '../data/site';
 ---
 
 <Base>
-  <div class="top">
-    <main class="player">
-      <MusicEmbed src={spotifyArtistEmbed} title="Haffenfold on Spotify" height={152} />
-    </main>
-    <Nav />
+  <div class="page">
+    <h1 class="title">haffenfold</h1>
+    <div class="top">
+      <main class="player">
+        <MusicEmbed src={spotifyArtistEmbed} title="Haffenfold on Spotify" height={152} />
+      </main>
+      <Nav />
+    </div>
   </div>
 </Base>
 
 <style>
+  /*
+   * The title and the top bar share one grid cell that fills the viewport,
+   * so the title sits dead center regardless of the top bar's height.
+   */
+  .page {
+    display: grid;
+    min-block-size: 100svh;
+
+    & > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  .title {
+    place-self: center;
+    font-size: var(--text-display);
+    font-weight: var(--weight-bold);
+    line-height: 1;
+    text-align: center;
+  }
+
   /* Player top-left, links top-right. On narrow screens the links sit above the player. */
   .top {
+    align-self: start;
     display: grid;
     gap: var(--space-md);
     padding: 15px 16px;
