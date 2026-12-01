@@ -1,0 +1,148 @@
+---
+/**
+ * Latest Instagram posts as a loose cluster of floating thumbnails.
+ * Bigger, brighter and livelier = closer; smaller, dimmer and stiller = further back.
+ */
+import { Image } from 'astro:assets';
+import { instagramPosts } from '../data/instagram';
+
+/** Stage width in px at its largest; used for the images' `sizes` hint. */
+const STAGE_MAX = 480;
+
+/**
+ * Hand-placed slots, newest post first. x/y are the top-left corner in % of
+ * the (square) stage, size is the width in % of the stage, depth runs from
+ * 0 (front) to 1 (back), and dur/delay
+ * desynchronise the float so the cluster never moves in lockstep.
+ */
+const slots = [
+  { x: 66, y: 42, size: 38, depth: 0, dur: 9, delay: -2 },
+  { x: 36, y: 10, size: 27, depth: 0.3, dur: 11, delay: -7 },
+  { x: 18, y: 66, size: 30, depth: 0.45, dur: 10, delay: -4 },
+  { x: 84, y: 4, size: 22, depth: 0.65, dur: 12, delay: -9 },
+  { x: 8, y: 26, size: 17, depth: 0.85, dur: 8, delay: -5 },
+];
+
+const posts = instagramPosts.slice(0, slots.length);
+---
+
+<section class="feed" aria-label="Latest on Instagram">
+  <ul class="stage">
+    {posts.map((post, i) => {
+      const s = slots[i]!;
+      return (
+        <li
+          class="item"
+          style={[
+            `--x: ${s.x}%`,
+            `--y: ${s.y}%`,
+            `--size: ${s.size}%`,
+            `--depth: ${s.depth}`,
+            `--dur: ${s.dur}s`,
+            `--delay: ${s.delay}s`,
+            `z-index: ${slots.length - i}`,
+          ].join(';')}
+        >
+          <a href={post.href} target="_blank" rel="noopener noreferrer">
+            <Image
+              src={post.image}
+              alt={post.alt}
+              format="avif"
+              quality={80}
+              widths={[
+                Math.round((s.size / 100) * STAGE_MAX),
+                Math.round((s.size / 100) * STAGE_MAX * 2),
+              ]}
+              sizes={`${Math.round((s.size / 100) * STAGE_MAX)}px`}
+              loading="lazy"
+              decoding="async"
+            />
+            {post.kind === 'reel' && (
+              <svg class="play" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5.5v13l10.5-6.5z" />
+              </svg>
+            )}
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+</section>
+
+<style>
+  .stage {
+    position: relative;
+    inline-size: clamp(320px, 32vw, 480px);
+    aspect-ratio: 1;
+    list-style: none;
+  }
+
+  .item {
+    /* How far the float travels: front items drift more than back ones (parallax). */
+    --amp: calc(3px + (1 - var(--depth)) * 9px);
+
+    position: absolute;
+    inset-inline-start: var(--x);
+    inset-block-start: var(--y);
+    inline-size: var(--size);
+    filter: brightness(calc(1 - var(--depth) * 0.35))
+      drop-shadow(
+        0 calc((1 - var(--depth)) * 14px) calc((1 - var(--depth)) * 22px) rgb(0 0 0 / 0.55)
+      );
+    transition:
+      scale var(--duration-fast) var(--ease-out),
+      filter var(--duration-fast) var(--ease-out);
+
+    &:hover,
+    &:focus-within {
+      z-index: 10 !important;
+      scale: 1.06;
+      filter: brightness(1) drop-shadow(0 16px 26px rgb(0 0 0 / 0.6));
+    }
+  }
+
+  a {
+    position: relative;
+    display: block;
+    overflow: hidden;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-fg);
+      outline-offset: 3px;
+    }
+  }
+
+  img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+
+  .play {
+    position: absolute;
+    inset-block-start: 6%;
+    inset-inline-end: 6%;
+    inline-size: clamp(12px, 14%, 22px);
+    fill: var(--color-fg);
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .item {
+      animation: float var(--dur) var(--ease-in-out) var(--delay) infinite;
+    }
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    33% {
+      translate: calc(var(--amp) * 0.5) calc(var(--amp) * -1);
+    }
+    66% {
+      translate: calc(var(--amp) * -0.4) calc(var(--amp) * -0.35);
+    }
+  }
+</style>

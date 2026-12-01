@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
 import MusicEmbed from '../components/MusicEmbed.astro';
+import InstagramFeed from '../components/InstagramFeed.astro';
 import { spotifyArtistEmbed } from '../data/site';
 ---
 
@@ -14,6 +15,7 @@ import { spotifyArtistEmbed } from '../data/site';
       </main>
       <Nav />
     </div>
+    <InstagramFeed />
   </div>
 </Base>
 
@@ -51,6 +53,19 @@ import { spotifyArtistEmbed } from '../data/site';
       align-items: start;
       padding: 30px 40px;
     }
+  }
+
+  /*
+   * Instagram cluster pinned flush to the bottom-right corner (desktop only for
+   * now). Some thumbnails deliberately overhang the edges; .page clips them.
+   */
+  .page {
+    overflow: clip;
+  }
+
+  .page > :global(.feed) {
+    align-self: end;
+    justify-self: end;
   }
 
   .top > :global(nav) {
