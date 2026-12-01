@@ -34,6 +34,17 @@
       z-index: var(--z-background);
       background: var(--bg-image) no-repeat center / cover;
       pointer-events: none;
+
+      /* Follows the page's camera zoom (see index.astro / InstagramFeed). */
+      transform-origin: var(--cam-ox, 50%) var(--cam-oy, 50%);
+      transition:
+        transform var(--duration-camera) var(--ease-in-out),
+        filter var(--duration-camera) var(--ease-in-out);
+    }
+
+    :where(html[data-ig-open]) &::before {
+      transform: translate(var(--cam-tx), var(--cam-ty)) scale(var(--cam-scale));
+      filter: brightness(0.35) blur(2px);
     }
   }
 

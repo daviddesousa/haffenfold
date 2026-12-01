@@ -15,8 +15,9 @@ import { spotifyArtistEmbed } from '../data/site';
       </main>
       <Nav />
     </div>
-    <InstagramFeed />
   </div>
+  <!-- Outside .page so the camera zoom below doesn't scale the feed with it. -->
+  <InstagramFeed />
 </Base>
 
 <style>
@@ -55,17 +56,26 @@ import { spotifyArtistEmbed } from '../data/site';
     }
   }
 
-  /*
-   * Instagram cluster pinned flush to the bottom-right corner (desktop only for
-   * now). Some thumbnails deliberately overhang the edges; .page clips them.
-   */
-  .page {
-    overflow: clip;
+  /* The zoomed page overflows the viewport; don't let that scroll. */
+  :global(html[data-ig-open]) {
+    overflow: hidden;
   }
 
-  .page > :global(.feed) {
-    align-self: end;
-    justify-self: end;
+  /*
+   * "Camera": when an Instagram post is opened, the page pans and zooms toward
+   * the feed. The feed script sets --cam-* on <html>; the fixed background in
+   * base.css uses the same values so both move as one.
+   */
+  .page {
+    transform-origin: var(--cam-ox, 50%) var(--cam-oy, 50%);
+    transition:
+      transform var(--duration-camera) var(--ease-in-out),
+      filter var(--duration-camera) var(--ease-in-out);
+
+    :global(html[data-ig-open]) & {
+      transform: translate(var(--cam-tx), var(--cam-ty)) scale(var(--cam-scale));
+      filter: brightness(0.35) blur(2px);
+    }
   }
 
   .top > :global(nav) {
