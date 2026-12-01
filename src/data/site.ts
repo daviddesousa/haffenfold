@@ -1,5 +1,5 @@
 /**
- * Site-wide content. Edit links, releases and embeds here rather than in markup.
+ * Site-wide content. Edit links and embeds here rather than in markup.
  */
 
 export const site = {
@@ -26,46 +26,6 @@ export const navLinks: NavLink[] = [
   { label: 'instagram', href: 'https://instagram.com/haffenfold', external: true },
   { label: 'contact', href: 'mailto:haffenfold@gmail.com' },
 ];
-
-export type Platform = 'beatport' | 'spotify' | 'applemusic';
-
-export interface ReleaseLink {
-  platform: Platform;
-  label: string;
-  action: string;
-  href: string;
-}
-
-export interface Release {
-  title: string;
-  compilation: string;
-  links: ReleaseLink[];
-}
-
-export const featuredRelease: Release = {
-  title: 'Bore',
-  compilation: 'To Be Discovered 6',
-  links: [
-    {
-      platform: 'beatport',
-      label: 'Beatport',
-      action: 'Download',
-      href: 'https://www.beatport.com/track/bore/24511043',
-    },
-    {
-      platform: 'spotify',
-      label: 'Spotify',
-      action: 'Play',
-      href: 'https://open.spotify.com/album/6Pb3q5qNEqYVnQD4dciwrA',
-    },
-    {
-      platform: 'applemusic',
-      label: 'Apple Music',
-      action: 'Play',
-      href: 'https://music.apple.com/us/album/bore/1880446302?i=1880446671',
-    },
-  ],
-};
 
 export const spotifyArtistEmbed =
   'https://open.spotify.com/embed/artist/2b22KV07lFaJYxVmpdiCkq?utm_source=generator&theme=0';

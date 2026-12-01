@@ -8,9 +8,6 @@
     --color-bg: #000;
     --color-fg: #fff;
     --color-ink: #000;
-    --color-silver: #c0c0c0;
-    --color-surface: #f5f5f5;
-    --color-overlay: rgb(0 0 0 / 0.9);
 
     /* Type */
     --font-body: var(--font-sarabun); /* defined by <Font> in the Base layout, with fallbacks */
@@ -45,8 +42,6 @@
 
     /* Layers */
     --z-background: -1;
-    --z-nav: 10;
-    --z-dialog: 100;
 
     /* Breakpoints (reference only, since custom properties can't be used in @media):
          sm 536px · md 768px · lg 1024px · xl 1440px */

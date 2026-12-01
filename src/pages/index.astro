@@ -1,27 +1,39 @@
 ---
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
-import Hero from '../components/Hero.astro';
-import BoreDialog from '../components/BoreDialog.astro';
 import MusicEmbed from '../components/MusicEmbed.astro';
-import { featuredRelease, spotifyArtistEmbed } from '../data/site';
+import { spotifyArtistEmbed } from '../data/site';
 ---
 
 <Base>
-  <Nav />
-  <Hero listenTarget="audio-player" dialogId="bore-dialog" />
-  <BoreDialog id="bore-dialog" release={featuredRelease} />
-  <main id="audio-player" class="listen-section">
-    <MusicEmbed src={spotifyArtistEmbed} title="Haffenfold on Spotify" />
-  </main>
+  <div class="top">
+    <main class="player">
+      <MusicEmbed src={spotifyArtistEmbed} title="Haffenfold on Spotify" height={152} />
+    </main>
+    <Nav />
+  </div>
 </Base>
 
 <style>
-  .listen-section {
-    padding: 16px;
+  /* Player top-left, links top-right. On narrow screens the links sit above the player. */
+  .top {
+    display: grid;
+    gap: var(--space-md);
+    padding: 15px 16px;
 
     @media (width >= 536px) {
+      grid-template-columns: minmax(0, 360px) 1fr;
+      align-items: start;
       padding: 30px 40px;
+    }
+  }
+
+  .top > :global(nav) {
+    order: -1;
+    justify-self: end;
+
+    @media (width >= 536px) {
+      order: 0;
     }
   }
 </style>
