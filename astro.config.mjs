@@ -29,6 +29,22 @@ export default defineConfig({
       subsets: ['latin'],
       fallbacks: ['system-ui', 'sans-serif'],
     },
+    {
+      // Display face for the site title. Single weight, so no faux bold.
+      provider: fontProviders.local(),
+      name: 'Felony Condensed',
+      cssVariable: '--font-felony',
+      fallbacks: ['Impact', 'sans-serif'],
+      options: {
+        variants: [
+          {
+            src: ['./src/assets/fonts/FelonyCondensed.woff2'],
+            weight: 'normal',
+            style: 'normal',
+          },
+        ],
+      },
+    },
   ],
 
   vite: {

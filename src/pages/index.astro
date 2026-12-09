@@ -8,7 +8,13 @@ import { spotifyArtistEmbed } from '../data/site';
 
 <Base>
   <div class="page">
-    <h1 class="title">haffenfold</h1>
+    <!-- Marquee: two identical copies scroll left by one copy's width, then loop. -->
+    <h1 class="title" aria-label="haffenfold">
+      <span class="marquee" aria-hidden="true">
+        <span>haffenfold</span>
+        <span>haffenfold</span>
+      </span>
+    </h1>
     <div class="top">
       <main class="player">
         <MusicEmbed src={spotifyArtistEmbed} title="Haffenfold on Spotify" height={152} />
@@ -29,21 +35,63 @@ import { spotifyArtistEmbed } from '../data/site';
     display: grid;
     min-block-size: 100svh;
 
+    grid-template-columns: minmax(0, 1fr);
+
     & > * {
       grid-area: 1 / 1;
     }
   }
 
+  /*
+   * The title fills the whole cell (text centred inside) so its box starts at
+   * the page's corner, like .top's. The camera below relies on that.
+   */
   .title {
-    place-self: center;
+    display: grid;
+    align-items: center;
+    overflow: clip;
+    font-family: var(--font-display);
     font-size: var(--text-display);
-    font-weight: var(--weight-bold);
+    font-weight: normal;
     line-height: 1;
-    text-align: center;
+    white-space: nowrap;
+
+    /* White text inverts whatever background sits behind it: white on dark, black on light. */
+    mix-blend-mode: difference;
+
+    /* Decorative: no selection, no text cursor, clicks pass straight through. */
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .marquee {
+    display: flex;
+    inline-size: max-content;
+
+    /* Soft edges. On the marquee, not .title, so the camera's filter there doesn't replace it. */
+    filter: blur(20px);
+
+    /* Trailing space on each copy keeps the gap even across the loop seam. */
+    & > span {
+      padding-inline-end: 0.5em;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: marquee 30s linear infinite;
+    }
+  }
+
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
   }
 
   /* Player top-left, links top-right. On narrow screens the links sit above the player. */
   .top {
+    /* Above the title: its marquee transform would otherwise paint over the player and links. */
+    position: relative;
+    z-index: 1;
     align-self: start;
     display: grid;
     gap: var(--space-md);
@@ -65,8 +113,12 @@ import { spotifyArtistEmbed } from '../data/site';
    * "Camera": when an Instagram post is opened, the page pans and zooms toward
    * the feed. The feed script sets --cam-* on <html>; the fixed background in
    * base.css uses the same values so both move as one.
+   *
+   * Applied to each child rather than .page itself: a transform or filter on
+   * .page would isolate the title from the background and break its blend.
+   * Every child starts at the page's top-left, so the same origin lines up.
    */
-  .page {
+  .page > * {
     transform-origin: var(--cam-ox, 50%) var(--cam-oy, 50%);
     transition:
       transform var(--duration-camera) var(--ease-in-out),

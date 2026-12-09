@@ -11,12 +11,13 @@
 
     /* Type */
     --font-body: var(--font-sarabun); /* defined by <Font> in the Base layout, with fallbacks */
+    --font-display: var(--font-felony); /* site title */
     --weight-regular: 400;
     --weight-bold: 700;
     --text-sm: 0.875rem;
     --text-base: 1rem;
     --text-lg: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
-    --text-display: 1.875rem; /* 30px */
+    --text-display: 46.875rem; /* 750px */
 
     /* Space (fluid between 360px and 1440px viewports) */
     --space-2xs: 0.25rem;
