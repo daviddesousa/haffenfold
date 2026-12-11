@@ -29,18 +29,15 @@ import { spotifyArtistEmbed } from '../data/site';
 <style>
   /*
    * The title and the top bar share one grid cell that fills the viewport,
-   * so the title sits dead center regardless of the top bar's height.
+   * so the title sits dead center regardless of the top bar's height. The page
+   * is exactly one screen and never scrolls: anything bigger is clipped, like
+   * the title in short windows or everything during the camera zoom.
    */
   .page {
     display: grid;
-    min-block-size: 100svh;
-
-    grid-template-columns: minmax(0, 1fr);
-
-    /* Phones widen the viewport to fit overflow, which the camera zoom would cause. */
-    @media (width < 768px) {
-      overflow: clip;
-    }
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    block-size: 100svh;
+    overflow: clip;
 
     & > * {
       grid-area: 1 / 1;
@@ -53,7 +50,7 @@ import { spotifyArtistEmbed } from '../data/site';
    */
   .title {
     display: grid;
-    align-items: center;
+    align-content: center;
     overflow: clip;
     font-family: var(--font-display);
     font-size: var(--text-display);
@@ -123,14 +120,9 @@ import { spotifyArtistEmbed } from '../data/site';
     }
   }
 
-  /* The zoomed page overflows the viewport; don't let that scroll. */
-  :global(html[data-ig-open]) {
-    overflow: hidden;
-  }
-
   /*
    * "Camera": when an Instagram post is opened, the page pans and zooms toward
-   * the feed. The feed script sets --cam-* on <html>; the fixed background in
+   * the feed. The feed script sets --cam-* on <html>; the background in
    * base.css uses the same values so both move as one.
    *
    * Applied to each child rather than .page itself: a transform or filter on

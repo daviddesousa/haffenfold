@@ -16,6 +16,7 @@
   }
 
   body {
+    position: relative; /* the backdrop fills it */
     min-block-size: 100svh;
     font-family: var(--font-body);
     font-size: var(--text-base);
@@ -24,15 +25,12 @@
   }
 
   /*
-   * Fixed full-screen background. An element replaces
-   * `background-attachment: fixed`, which iOS Safari ignores. It only frames
-   * the image: the camera zoom scales the image inside, so it never overflows
-   * the viewport (phones would widen the viewport to fit it).
+   * Full-screen background. The element only frames the image: the camera zoom
+   * scales the image inside, so it never overflows the page.
    */
   .backdrop {
-    position: fixed;
+    position: absolute;
     inset: 0;
-    block-size: 100lvh;
     z-index: var(--z-background);
     overflow: clip;
     pointer-events: none;

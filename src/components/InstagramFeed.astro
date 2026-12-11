@@ -10,9 +10,10 @@
  * once opened; the video isn't downloaded until then.
  *
  * Only the first 5 posts rest in the corner; the rest appear once zoomed in.
- * There, posts come in batches (pages) of 5: scrolling steps through a page,
- * and stepping past its end swaps the next page in. The neighbouring pages'
- * nearest posts peek in from the top and bottom edges as a hint there's more.
+ * There, posts come in batches (pages) of 5, and clicking one brings it to the
+ * centre. The neighbouring pages' nearest posts peek in from the top and bottom
+ * edges as a hint there's more; clicking those swaps their page in. The arrow
+ * keys step through every post.
  * On touch, swiping sideways loops through the page's posts, and swiping up or
  * down swaps in the next or previous page.
  */
@@ -160,7 +161,6 @@ const imageWidths = (size: number, original: number) => {
     let active: number | null = null;
     let trigger: HTMLElement | null = null;
 
-    const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
     const last = items.length - 1;
 
     /** FLIP: animate every item from where it was to where `change` puts it. */
@@ -314,13 +314,12 @@ const imageWidths = (size: number, original: number) => {
       page.inert = true;
       closeBtn.hidden = false;
       closeBtn.focus({ preventScroll: true });
-      // After the opening move, captions follow scrolling more snappily.
+      // After the opening move, captions follow clicks and swipes more snappily.
       setTimeout(() => feed.style.setProperty('--caption-delay', '0ms'), DURATION);
     };
 
     const select = (index: number) => {
-      index = clamp(index, 0, last);
-      if (index === active) return;
+      if (index === active || index < 0 || index > last) return;
       stopVideo();
       active = index;
       morph(() => assignSlots(index));
@@ -382,28 +381,6 @@ const imageWidths = (size: number, original: number) => {
       );
     };
 
-    // Wheel / trackpad: one post per scroll gesture, except over the caption,
-    // which scrolls if it's long and never changes post.
-    let wheelSum = 0;
-    let lastStep = 0;
-    addEventListener(
-      'wheel',
-      (event) => {
-        if (active === null || document.fullscreenElement || scrollerAt(event.target)) return;
-        event.preventDefault();
-        if ((event.target as Element).closest('[data-caption]')) return;
-        const dy = event.deltaY * (event.deltaMode === 1 ? 40 : 1);
-        const now = performance.now();
-        if (now - lastStep < 550) return; // let the last move land
-        wheelSum += dy;
-        if (Math.abs(wheelSum) < 60) return;
-        lastStep = now;
-        select(active + Math.sign(wheelSum));
-        wheelSum = 0;
-      },
-      { passive: false },
-    );
-
     /** Step through the current page only, looping at its ends. */
     const stepInPage = (from: number, step: number) => {
       const start = Math.floor(from / BATCH) * BATCH;
@@ -414,8 +391,7 @@ const imageWidths = (size: number, original: number) => {
     /** Swap pages, landing on the post that was peeking in from that side. */
     const stepPage = (from: number, step: number) => {
       const start = Math.floor(from / BATCH) * BATCH;
-      const target = step > 0 ? start + BATCH : start - 1;
-      if (target >= 0 && target <= last) select(target);
+      select(step > 0 ? start + BATCH : start - 1);
     };
 
     // Touch, one move per swipe: sideways changes post, up or down changes page.
