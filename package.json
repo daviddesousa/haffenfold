@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "instagram": "node --env-file-if-exists=.env scripts/fetch-instagram.mjs",
+    "prebuild": "npm run instagram",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",

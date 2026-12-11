@@ -5,9 +5,9 @@ on:
     branches: [master]
   # Manual run from the Actions tab
   workflow_dispatch:
-  # Scheduled rebuilds will refresh the Instagram feed (Phase 3).
-  # schedule:
-  #   - cron: '0 */6 * * *'
+  # Rebuild every 6 hours to pick up new Instagram posts
+  schedule:
+    - cron: '17 */6 * * *'
 
 permissions:
   contents: read
@@ -24,10 +24,28 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Keeps the last good posts, for when a push lands while the API is down
+      - name: Restore last fetched Instagram posts
+        uses: actions/cache@v6
+        with:
+          path: src/assets/instagram-fetched
+          key: instagram-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: instagram-
+      # A scheduled run only exists to update the feed, so it stops here if the
+      # fetch fails and the live site stays as it is. Other runs deploy anyway.
+      - name: Fetch Instagram posts
+        run: node scripts/fetch-instagram.mjs ${{ github.event_name == 'schedule' && '--strict' || '' }}
+        env:
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
       - name: Build with Astro
         uses: withastro/action@v6
         with:
           node-version: 24
+          # The posts are already fetched, so skip the prebuild step
+          build-cmd: npx astro build
 
   deploy:
     needs: build
@@ -39,3 +57,15 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
+
+  # GitHub turns off schedules in public repos after 60 days without activity.
+  # Re-enabling the workflow on each scheduled run resets that clock.
+  keep-schedule-alive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

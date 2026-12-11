@@ -6,7 +6,8 @@
  * Clicking one "opens" the feed: the page zooms toward the corner (camera rules
  * in index.astro / base.css), the clicked post flies to the centre with its
  * caption beside it, and the others spread out around it. Without JS every
- * thumbnail is a plain link to the post.
+ * thumbnail is a plain link to the post. Reels with a video file play in place
+ * once opened; the video isn't downloaded until then.
  *
  * Only the first 5 posts rest in the corner; the rest appear once zoomed in.
  * There, posts come in batches (pages) of 5: scrolling steps through a page,
@@ -14,7 +15,7 @@
  * nearest posts peek in from the top and bottom edges as a hint there's more.
  */
 import { Image } from 'astro:assets';
-import { instagramPosts } from '../data/instagram';
+import { instagramPosts as posts } from '../data/instagram';
 
 /** Stage width in px at its largest; used for the images' `sizes` hint. */
 const STAGE_MAX = 480;
@@ -36,10 +37,6 @@ const slots = [
 /** Posts beyond the resting cluster: hidden until zoomed in. */
 const extraSlot = { x: 50, y: 50, size: 22, depth: 0.5 };
 
-// TEMP: posts 6–10 repeated as a third page, to test a longer feed until the
-// build-time API fetch provides real posts. Remove the spread to go back.
-const posts = [...instagramPosts.slice(0, 10), ...instagramPosts.slice(5, 10)];
-
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -48,10 +45,13 @@ const formatDate = (iso: string) =>
     timeZone: 'UTC',
   });
 
-/** Thumbnail 1x/2x widths plus the original, so the opened post can load it. */
+/** Covers can be 3000px+ wide; the opened post never needs more than this, even at 2x. */
+const MAX_WIDTH = 1440;
+
+/** Thumbnail 1x/2x widths plus a full-size one for the opened post. */
 const imageWidths = (size: number, original: number) => {
   const thumb = Math.round((size / 100) * STAGE_MAX);
-  return [...new Set([thumb, thumb * 2, original].map((w) => Math.min(w, original)))];
+  return [...new Set([thumb, thumb * 2, MAX_WIDTH].map((w) => Math.min(w, original)))];
 };
 ---
 
@@ -92,17 +92,35 @@ const imageWidths = (size: number, original: number) => {
               alt={post.alt}
               format="avif"
               quality={80}
+              width={Math.min(MAX_WIDTH, post.image.width)}
               widths={imageWidths(s.size, post.image.width)}
               sizes={`${Math.round((s.size / 100) * STAGE_MAX)}px`}
               loading="lazy"
               decoding="async"
             />
-            {post.kind === 'reel' && (
+            {post.video && (
               <svg class="play" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M8 5.5v13l10.5-6.5z" />
               </svg>
             )}
           </a>
+          {post.video && (
+            <>
+              <button class="play-button" type="button" aria-label="Play reel" data-play>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5.5v13l10.5-6.5z" />
+                </svg>
+              </button>
+              <video
+                data-src={post.video}
+                aria-label={post.alt}
+                controls
+                playsinline
+                preload="none"
+                hidden
+              />
+            </>
+          )}
         </li>
       );
     })}
@@ -212,6 +230,50 @@ const imageWidths = (size: number, original: number) => {
       showCaption(index);
     };
 
+    /* ---------- Video ---------- */
+
+    let playing: HTMLVideoElement | null = null;
+
+    /** Back to the cover; dropping the src also stops the download. */
+    const stopVideo = () => {
+      if (!playing) return;
+      const video = playing;
+      playing = null;
+      const item = video.closest<HTMLElement>('[data-item]')!;
+      const hadFocus = document.activeElement === video;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.hidden = true;
+      delete item.dataset.playing;
+      if (hadFocus) item.querySelector<HTMLElement>('[data-play]')!.focus({ preventScroll: true });
+    };
+
+    /** Play the reel in `item`. Returns false if it has no video. */
+    const playVideo = (item: HTMLElement) => {
+      const video = item.querySelector('video');
+      if (!video) return false;
+      stopVideo();
+      playing = video;
+      item.dataset.playing = '';
+      video.src = video.dataset.src!;
+      video.hidden = false;
+      video.focus({ preventScroll: true });
+      video.play().catch(() => {}); // stopped before it started; the controls remain otherwise
+      return true;
+    };
+
+    items.forEach((el) => {
+      el.querySelector('[data-play]')?.addEventListener('click', () => playVideo(el));
+      const video = el.querySelector('video');
+      video?.addEventListener('ended', () => {
+        if (!document.fullscreenElement) stopVideo();
+      });
+      video?.addEventListener('error', () => {
+        if (playing === video) stopVideo();
+      });
+    });
+
     /* ---------- Open / select / close ---------- */
 
     const open = (index: number, from: HTMLElement) => {
@@ -252,6 +314,7 @@ const imageWidths = (size: number, original: number) => {
     const select = (index: number) => {
       index = clamp(index, 0, last);
       if (index === active) return;
+      stopVideo();
       active = index;
       morph(() => assignSlots(index));
       updateSizes(index);
@@ -259,6 +322,7 @@ const imageWidths = (size: number, original: number) => {
 
     const close = () => {
       if (active === null) return;
+      stopVideo();
       active = null;
       morph(() => {
         delete root.dataset.igOpen;
@@ -275,9 +339,13 @@ const imageWidths = (size: number, original: number) => {
 
     items.forEach((el, i) => {
       el.querySelector('a')!.addEventListener('click', (event) => {
-        // Modified clicks (new tab etc.) and the post in focus go to Instagram.
+        // Modified clicks (new tab etc.) and the post in focus go to Instagram,
+        // unless that post is a reel that can play here.
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        if (active === i) return;
+        if (active === i) {
+          if (playVideo(el)) event.preventDefault();
+          return;
+        }
         event.preventDefault();
         if (active === null) open(i, event.currentTarget as HTMLElement);
         else select(i);
@@ -289,6 +357,8 @@ const imageWidths = (size: number, original: number) => {
     document.addEventListener('keydown', (event) => {
       if (active === null) return;
       if (event.key === 'Escape') close();
+      else if (event.target === playing)
+        return; // arrows seek and change the volume
       else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') select(active + 1);
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') select(active - 1);
       else return;
@@ -301,7 +371,7 @@ const imageWidths = (size: number, original: number) => {
     addEventListener(
       'wheel',
       (event) => {
-        if (active === null) return;
+        if (active === null || document.fullscreenElement) return;
         event.preventDefault();
         const dy = event.deltaY * (event.deltaMode === 1 ? 40 : 1);
         const now = performance.now();
@@ -483,6 +553,64 @@ const imageWidths = (size: number, original: number) => {
     inline-size: clamp(12px, 14%, 22px);
     fill: var(--color-fg);
     filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6));
+  }
+
+  /* The opened reel swaps its corner icon for a button in the middle. */
+  .play-button {
+    position: absolute;
+    inset: 0;
+    display: none;
+    place-items: center;
+    inline-size: 88px;
+    block-size: 88px;
+    margin: auto;
+    padding: 0;
+    color: var(--color-fg);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: scale var(--duration-fast) var(--ease-out);
+
+    .item[data-slot='0']:not([data-playing]) & {
+      display: grid;
+    }
+
+    .item[data-slot='0'] a:hover + &,
+    &:hover {
+      scale: 1.15;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-fg);
+      outline-offset: 3px;
+    }
+
+    svg {
+      inline-size: 100%;
+      fill: currentColor;
+      filter: drop-shadow(0 2px 10px rgb(0 0 0 / 0.6));
+    }
+  }
+
+  .item[data-slot='0'] .play {
+    display: none;
+  }
+
+  /* Covers the cover, which stays visible until the first frame arrives. */
+  video {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  /* Hold still while playing, so the controls don't drift under the pointer. */
+  .item[data-playing] {
+    animation-play-state: paused;
   }
 
   .close {

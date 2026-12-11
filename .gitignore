@@ -3,6 +3,10 @@ dist/
 # generated types
 .astro/
 
+# fetched Instagram posts (npm run instagram)
+src/assets/instagram-fetched/
+src/assets/instagram-fetched.tmp/
+
 # dependencies
 node_modules/
 
@@ -12,7 +16,9 @@ npm-debug.log*
 # environment variables
 .env
 .env.*
+!.env.example
 
 # OS / editor
+.claude/
 .DS_Store
 .idea/
