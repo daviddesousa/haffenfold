@@ -15,7 +15,8 @@
  * edges as a hint there's more; clicking those swaps their page in. The arrow
  * keys step through every post.
  * On touch, swiping sideways loops through the page's posts, and swiping up or
- * down swaps in the next or previous page.
+ * down swaps in the next or previous page. Phones only show the posts a sideways
+ * swipe leads to: the previous one on the left, the next one on the right.
  */
 import { Image } from 'astro:assets';
 import { instagramPosts as posts } from '../data/instagram';
@@ -40,21 +41,31 @@ const slots = [
 /** Posts beyond the resting cluster: hidden until zoomed in. */
 const extraSlot = { x: 50, y: 50, size: 22, depth: 0.5 };
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', {
+/**
+ * "October 26, 2024", or "December 11" for this year's posts. "This year" is
+ * the build's, and the site rebuilds every few hours.
+ */
+const thisYear = new Date().getUTCFullYear();
+const formatDate = (iso: string) => {
+  const date = new Date(iso);
+  return date.toLocaleDateString('en-US', {
     day: 'numeric',
     month: 'long',
-    year: 'numeric',
+    year: date.getUTCFullYear() === thisYear ? undefined : 'numeric',
     timeZone: 'UTC',
   });
+};
 
 /** Covers can be 3000px+ wide; the opened post never needs more than this, even at 2x. */
 const MAX_WIDTH = 1440;
 
-/** Thumbnail 1x/2x widths plus a full-size one for the opened post. */
+/** Enough for the opened post on any phone, and far quicker to decode there. */
+const PHONE_WIDTH = 960;
+
+/** Thumbnail 1x/2x widths plus bigger ones for the opened post. */
 const imageWidths = (size: number, original: number) => {
   const thumb = Math.round((size / 100) * STAGE_MAX);
-  return [...new Set([thumb, thumb * 2, MAX_WIDTH].map((w) => Math.min(w, original)))];
+  return [...new Set([thumb, thumb * 2, PHONE_WIDTH, MAX_WIDTH].map((w) => Math.min(w, original)))];
 };
 ---
 
@@ -143,6 +154,9 @@ const imageWidths = (size: number, original: number) => {
 <script>
   const DURATION = 900; // keep in sync with --duration-camera in tokens.css
   const EASING = 'cubic-bezier(0.65, 0, 0.35, 1)'; // --ease-in-out
+  const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'; // --ease-out
+  const CAMERA_MOVE = { duration: DURATION, easing: EASING };
+  const TOUCH_MOVE = { duration: 450, easing: EASE_OUT }; // sets off at once, as if let go
   const CAMERA_SCALE = 2.6;
   const BATCH = 5;
 
@@ -157,6 +171,7 @@ const imageWidths = (size: number, original: number) => {
     const captions = [...feed.querySelectorAll<HTMLElement>('[data-caption]')];
     const ratios = items.map((el) => parseFloat(el.style.getPropertyValue('--ratio')));
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const touchScreen = matchMedia('(pointer: coarse)');
 
     let active: number | null = null;
     let trigger: HTMLElement | null = null;
@@ -164,14 +179,16 @@ const imageWidths = (size: number, original: number) => {
     const last = items.length - 1;
 
     /** FLIP: animate every item from where it was to where `change` puts it. */
-    const morph = (change: () => void) => {
+    const morph = (change: () => void, move = CAMERA_MOVE) => {
       const first = items.map((el) => el.getBoundingClientRect());
       items.forEach((el) => el.getAnimations().forEach((a) => a.id === 'flip' && a.cancel()));
+      feed.style.setProperty('--move-duration', `${move.duration}ms`);
       change();
       if (reduceMotion.matches) return;
+      const final = items.map((el) => el.getBoundingClientRect());
       items.forEach((el, i) => {
         const f = first[i]!;
-        const l = el.getBoundingClientRect();
+        const l = final[i]!;
         if (!f.width && l.width) {
           // Appearing (hidden at rest): once the zoom has landed, slide in from
           // beyond the nearest screen edge, which is where its page lives.
@@ -180,21 +197,27 @@ const imageWidths = (size: number, original: number) => {
             id: 'flip',
             duration: 700,
             delay: DURATION,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)', // --ease-out
+            easing: EASE_OUT,
             fill: 'backwards',
           });
           return;
         }
         if (!f.width || !l.width) return; // disappearing
-        const from = `translate(${f.left - l.left}px, ${f.top - l.top}px) scale(${f.width / l.width}, ${f.height / l.height})`;
-        el.animate(
-          [
-            { transform: from, transformOrigin: '0 0' },
-            { transform: 'none', transformOrigin: '0 0' },
-          ],
-          { id: 'flip', duration: DURATION, easing: EASING },
-        );
+        // Around the centre, like the hover scale: switching origin would end in a jump.
+        const dx = f.left + f.width / 2 - (l.left + l.width / 2);
+        const dy = f.top + f.height / 2 - (l.top + l.height / 2);
+        const from = `translate(${dx}px, ${dy}px) scale(${f.width / l.width}, ${f.height / l.height})`;
+        el.animate([{ transform: from }, { transform: 'none' }], { id: 'flip', ...move });
       });
+    };
+
+    /**
+     * Move all the posts with the finger, as one. Sideways, the posts peeking
+     * in from the other pages hold still: they aren't what the swipe changes.
+     */
+    const drag = (x: number, y: number) => {
+      stage.style.translate = x || y ? `${x}px ${y}px` : '';
+      stage.style.setProperty('--drag-x', `${x}px`);
     };
 
     /** Show the caption for `index` (or none) and size the caption column for it. */
@@ -208,20 +231,64 @@ const imageWidths = (size: number, original: number) => {
       text.toggleAttribute('data-scrolls', text.scrollHeight > text.clientHeight + 1);
     };
 
-    /** Let the browser pick a big enough image for the post in focus. */
-    const updateSizes = (index: number) => {
-      const img = items[index]!.querySelector('img')!;
-      img.loading = 'eager';
-      img.sizes = `${items[index]!.offsetWidth}px`;
+    const SHARPEN = 400; // ms
+
+    /**
+     * Fade a big enough image for the post in focus in over its thumbnail, once
+     * it has loaded. It stays there, so the post is sharp at once next time.
+     */
+    const sharpen = async (index: number) => {
+      const item = items[index]!;
+      const img = item.querySelector('img')!;
+      if (item.querySelector('.sharp')) return;
+      const sharp = new Image();
+      sharp.className = 'sharp';
+      sharp.alt = ''; // the thumbnail underneath has it
+      sharp.sizes = `${item.offsetWidth}px`;
+      sharp.srcset = img.srcset;
+      try {
+        await sharp.decode();
+      } catch {
+        return; // didn't load: the thumbnail will do
+      }
+      // Already there (reopened meanwhile), or the thumbnail was big enough.
+      if (item.querySelector('.sharp') || sharp.currentSrc === img.currentSrc) return;
+      img.after(sharp);
+      sharp.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SHARPEN, easing: 'ease-in-out' });
+    };
+
+    let settling: ReturnType<typeof setTimeout> | undefined;
+
+    /**
+     * Once the posts have come to rest, let them float again. Touch: also load
+     * every post one swipe away at full size, so no swipe has to wait for it.
+     */
+    const settle = (after: number) => {
+      clearTimeout(settling);
+      settling = setTimeout(() => {
+        delete feed.dataset.moving;
+        items.forEach((el) => delete el.dataset.returning);
+        if (active === null || !touchScreen.matches) return;
+        const start = Math.floor(active / BATCH) * BATCH;
+        items.slice(Math.max(start - 1, 0), start + BATCH + 1).forEach((el) => {
+          const img = el.querySelector('img')!;
+          if (img.sizes === '78vw') return;
+          img.loading = 'eager';
+          img.sizes = '78vw'; // the opened post's widest on phones
+          img.decode().catch(() => {}); // replaced or failed; the browser copes
+        });
+      }, after);
     };
 
     /**
      * Centre post `index`, fan the rest of its page around it and park the
      * other pages off-screen, except the neighbouring pages' nearest posts,
      * which peek in from the bottom (next page) and top (previous page).
+     * `data-offset` is how many sideways swipes away a post is (phone layout).
      */
     const assignSlots = (index: number) => {
       const batch = Math.floor(index / BATCH);
+      const count = Math.min(BATCH, items.length - batch * BATCH);
       let next = 1;
       items.forEach((el, i) => {
         const b = Math.floor(i / BATCH);
@@ -229,6 +296,9 @@ const imageWidths = (size: number, original: number) => {
         if (i === (batch + 1) * BATCH) slot = 'peek-below';
         if (i === batch * BATCH - 1) slot = 'peek-above';
         el.dataset.slot = slot;
+        const ahead = (i - index + count) % count;
+        if (b === batch) el.dataset.offset = String(ahead > count / 2 ? ahead - count : ahead);
+        else delete el.dataset.offset;
       });
       showCaption(index);
     };
@@ -305,35 +375,49 @@ const imageWidths = (size: number, original: number) => {
       root.style.setProperty('--cam-scale', String(CAMERA_SCALE));
       feed.style.setProperty('--caption-delay', `${DURATION}ms`);
 
+      feed.dataset.moving = '';
       morph(() => {
         root.dataset.igOpen = '';
         feed.dataset.open = '';
         assignSlots(index);
       });
-      updateSizes(index);
+      sharpen(index);
       page.inert = true;
       closeBtn.hidden = false;
       closeBtn.focus({ preventScroll: true });
       // After the opening move, captions follow clicks and swipes more snappily.
       setTimeout(() => feed.style.setProperty('--caption-delay', '0ms'), DURATION);
+      settle(DURATION + 700);
     };
 
     const select = (index: number) => {
       if (index === active || index < 0 || index > last) return;
       stopVideo();
       active = index;
-      morph(() => assignSlots(index));
-      updateSizes(index);
+      const move = touchScreen.matches ? TOUCH_MOVE : CAMERA_MOVE;
+      morph(() => {
+        drag(0, 0);
+        assignSlots(index);
+      }, move);
+      if (!touchScreen.matches) sharpen(index); // touch: see settle()
+      settle(move.duration);
     };
 
     const close = () => {
       if (active === null) return;
       stopVideo();
+      items[active]!.dataset.returning = '';
       active = null;
+      feed.dataset.moving = '';
+      settle(DURATION);
       morph(() => {
+        drag(0, 0);
         delete root.dataset.igOpen;
         delete feed.dataset.open;
-        items.forEach((el) => delete el.dataset.slot);
+        items.forEach((el) => {
+          delete el.dataset.slot;
+          delete el.dataset.offset;
+        });
         showCaption(null);
       });
       page.inert = false;
@@ -394,36 +478,65 @@ const imageWidths = (size: number, original: number) => {
       select(step > 0 ? start + BATCH : start - 1);
     };
 
-    // Touch, one move per swipe: sideways changes post, up or down changes page.
-    // A long caption scrolls first; swiping on from its end changes page too.
+    // Touch: the posts follow the finger; letting go moves one step or springs
+    // back. Sideways changes post, up or down changes page. A long caption
+    // scrolls first; swiping on from its end changes page too.
     // Touch events, as pointer events stop once the browser starts scrolling.
-    const SWIPE = 40; // px
+    const SLOP = 8; // px before a touch counts as a swipe
+    const SWIPE = 40; // px that make a step, however slow
+    const FLICK = 0.3; // px per ms that make a step, however short
     const CONTROLS = 80; // px at the bottom of a playing video, where dragging sideways seeks
     let swipe: {
       x: number;
       y: number;
+      time: number;
       roomUp: boolean;
       roomDown: boolean;
       seeking: boolean;
+      axis?: 'x' | 'y';
+      /** How far the posts have been dragged along the axis. */
+      moved: number;
     } | null = null;
     let swiped = false;
+
+    /** Let go: take the step the swipe asks for, or spring back. */
+    const release = (time: number) => {
+      if (!swipe?.axis || active === null) return;
+      const { axis, moved } = swipe;
+      const speed = Math.abs(moved) / Math.max(time - swipe.time, 1);
+      const from = active;
+      swipe = null;
+      if (Math.abs(moved) > SWIPE || speed > FLICK) {
+        const step = moved < 0 ? 1 : -1;
+        if (axis === 'x') stepInPage(from, step);
+        else stepPage(from, step);
+      }
+      if (active !== from) return;
+      morph(() => drag(0, 0), TOUCH_MOVE);
+      settle(TOUCH_MOVE.duration);
+    };
+
     feed.addEventListener(
       'touchstart',
       (event) => {
+        const touch = event.touches[0];
+        // A second finger ends the swipe.
+        if (event.touches.length > 1) return release(event.timeStamp);
         swiped = false;
         swipe = null;
-        const touch = event.touches[0];
-        if (active === null || !touch || event.touches.length > 1) return;
+        if (active === null || !touch) return;
         if (document.fullscreenElement) return;
         const el = scrollerAt(event.target);
         swipe = {
           x: touch.clientX,
           y: touch.clientY,
+          time: event.timeStamp,
           roomUp: !!el && el.scrollTop > 1,
           roomDown: !!el && el.scrollTop + el.clientHeight < el.scrollHeight - 1,
           seeking:
             event.target === playing &&
             touch.clientY > playing!.getBoundingClientRect().bottom - CONTROLS,
+          moved: 0,
         };
       },
       { passive: true },
@@ -435,18 +548,38 @@ const imageWidths = (size: number, original: number) => {
         if (active === null || !swipe || !touch) return;
         const dx = touch.clientX - swipe.x;
         const dy = touch.clientY - swipe.y;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
-        const { roomUp, roomDown, seeking } = swipe;
-        swipe = null;
-        if (seeking && Math.abs(dx) > Math.abs(dy)) return;
-        swiped = true;
-        if (Math.abs(dx) > Math.abs(dy)) stepInPage(active, dx < 0 ? 1 : -1);
-        else if (dy < 0 ? !roomDown : !roomUp) stepPage(active, dy < 0 ? 1 : -1);
+        if (!swipe.axis) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < SLOP) return;
+          const sideways = Math.abs(dx) > Math.abs(dy);
+          if (sideways ? swipe.seeking : dy < 0 ? swipe.roomDown : swipe.roomUp) {
+            swipe = null; // the video's or the caption's
+            return;
+          }
+          swiped = true;
+          swipe.axis = sideways ? 'x' : 'y';
+          // Start from here, so the posts don't jump by the slop.
+          swipe.x = touch.clientX;
+          swipe.y = touch.clientY;
+          clearTimeout(settling);
+          feed.dataset.moving = '';
+          return;
+        }
+        if (swipe.axis === 'x') {
+          swipe.moved = dx;
+          drag(dx, 0);
+        } else {
+          swipe.moved = dy;
+          // Nothing that way: give a little, then spring back.
+          const start = Math.floor(active / BATCH) * BATCH;
+          const end = dy < 0 ? start + BATCH > last : start === 0;
+          drag(0, end ? dy / 4 : dy);
+        }
       },
       { passive: true },
     );
     ['touchend', 'touchcancel'].forEach((type) =>
-      feed.addEventListener(type, () => {
+      feed.addEventListener(type, (event) => {
+        release(event.timeStamp);
         swipe = null;
         setTimeout(() => (swiped = false), 300); // the stray click comes right after, if at all
       }),
@@ -483,6 +616,22 @@ const imageWidths = (size: number, original: number) => {
     inset-block-end: 0;
     inset-inline-end: 0;
     z-index: 1;
+
+    /* Dims the page while a post is open. Fading this is far cheaper than a filter on the page. */
+    &::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--duration-camera) var(--ease-in-out);
+    }
+
+    &[data-open]::before {
+      opacity: 0.65;
+    }
   }
 
   .stage {
@@ -522,11 +671,25 @@ const imageWidths = (size: number, original: number) => {
       filter var(--duration-fast) var(--ease-out);
 
     &:hover,
-    &:focus-within {
+    &:has(:focus-visible) {
       z-index: 10 !important;
       scale: 1.06;
       filter: brightness(1) drop-shadow(0 16px 26px rgb(0 0 0 / 0.6));
     }
+
+    /* Phones: the shadow is on the link instead (below), which is cheaper to move. */
+    @media (width < 768px) {
+      &,
+      &:hover,
+      &:has(:focus-visible) {
+        filter: brightness(calc(1 - var(--depth) * 0.35));
+      }
+    }
+  }
+
+  /* Closing: the opened post stays in front until it's back in place. */
+  .item[data-returning] {
+    z-index: 10 !important;
   }
 
   /* Posts beyond the resting cluster only exist in the open view. */
@@ -543,12 +706,13 @@ const imageWidths = (size: number, original: number) => {
     transition:
       scale var(--duration-fast) var(--ease-out),
       filter var(--duration-fast) var(--ease-out),
-      opacity var(--duration-camera) var(--ease-in-out);
+      opacity var(--move-duration, var(--duration-camera)) var(--ease-in-out),
+      visibility var(--move-duration, var(--duration-camera));
     inline-size: var(--thumb-open);
     filter: brightness(0.75) drop-shadow(0 10px 18px rgb(0 0 0 / 0.5));
 
     &:hover,
-    &:focus-within {
+    &:has(:focus-visible) {
       filter: brightness(1) drop-shadow(0 16px 26px rgb(0 0 0 / 0.6));
     }
 
@@ -589,6 +753,7 @@ const imageWidths = (size: number, original: number) => {
     &[data-slot='below'] {
       inset-inline-start: 45vw;
       opacity: 0;
+      visibility: hidden; /* not drawn, so their images can't hold up an animation */
       pointer-events: none;
     }
     &[data-slot='above'] {
@@ -603,10 +768,11 @@ const imageWidths = (size: number, original: number) => {
     &[data-slot='peek-above'] {
       z-index: 1 !important;
       inset-inline-start: calc(50% - var(--thumb-open) / 2);
+      margin-inline-start: calc(-1 * var(--drag-x, 0px)); /* see drag() */
       opacity: 0.6;
 
       &:hover,
-      &:focus-within {
+      &:has(:focus-visible) {
         opacity: 1;
       }
     }
@@ -620,35 +786,50 @@ const imageWidths = (size: number, original: number) => {
 
     /*
      * Phones: the post fills its band as far as the width allows, centred in it.
-     * The rest of its batch tucks behind, half off the left and right edges.
+     * The previous and next posts sit level with it, mostly off the left and
+     * right edges; the rest of its batch waits out of sight beyond them.
      */
     @media (width < 768px) {
+      /* Kept cheap to move: a plain shadow on the link, no blurred filter. */
+      will-change: transform;
+      scale: none;
+      filter: brightness(0.75);
+
+      &:hover,
+      &:has(:focus-visible) {
+        filter: brightness(1);
+      }
+
       &[data-slot='0'] {
         --w: min(var(--hero-h) * var(--ratio), 78vw);
 
         inline-size: var(--w);
         inset-inline-start: calc(50% - var(--w) / 2);
         inset-block-start: calc(var(--hero-top) + (var(--hero-h) - var(--w) / var(--ratio)) / 2);
+        filter: brightness(1);
       }
-      &[data-slot='1'],
-      &[data-slot='2'] {
-        inset-inline-start: -9vw;
+      &:is([data-offset='-2'], [data-offset='-1'], [data-offset='1'], [data-offset='2']) {
+        --w: 40vw;
+
+        inline-size: var(--w);
+        inset-block: calc(var(--hero-top) + (var(--hero-h) - var(--w) / var(--ratio)) / 2) auto;
       }
-      &[data-slot='3'],
-      &[data-slot='4'] {
-        inset-inline-end: -9vw;
+      &[data-offset='-1'] {
+        inset-inline: -26vw auto;
       }
-      &[data-slot='1'] {
-        inset-block-start: 13svh;
+      &[data-offset='1'] {
+        inset-inline: auto -26vw;
       }
-      &[data-slot='2'] {
-        inset-block: 37svh auto;
+      &[data-offset='-2'],
+      &[data-offset='2'] {
+        opacity: 0;
+        pointer-events: none;
       }
-      &[data-slot='3'] {
-        inset-block-start: 10svh;
+      &[data-offset='-2'] {
+        inset-inline: -60vw auto;
       }
-      &[data-slot='4'] {
-        inset-block: 34svh auto;
+      &[data-offset='2'] {
+        inset-inline: auto -60vw;
       }
     }
   }
@@ -663,12 +844,28 @@ const imageWidths = (size: number, original: number) => {
       outline: 2px solid var(--color-fg);
       outline-offset: 3px;
     }
+
+    @media (width < 768px) {
+      box-shadow: 0 calc((1 - var(--depth)) * 14px) calc((1 - var(--depth)) * 32px) rgb(0 0 0 / 0.5);
+
+      .feed[data-open] & {
+        box-shadow: 0 14px 32px rgb(0 0 0 / 0.5);
+      }
+    }
   }
 
   img {
     display: block;
     inline-size: 100%;
     block-size: auto;
+  }
+
+  /* Added by the script, so it has no scope of its own. */
+  .item a > :global(.sharp) {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
   }
 
   .play {
@@ -733,8 +930,9 @@ const imageWidths = (size: number, original: number) => {
     }
   }
 
-  /* Hold still while playing, so the controls don't drift under the pointer. */
-  .item[data-playing] {
+  /* Hold still while playing (the controls would drift under the pointer) and while moving. */
+  .item[data-playing],
+  .feed[data-moving] .item {
     animation-play-state: paused;
   }
 
