@@ -75,7 +75,7 @@ import { spotifyArtistEmbed } from '../data/site';
     display: flex;
     inline-size: max-content;
 
-    /* Soft edges. On the marquee, not .title, so the camera's filter there doesn't replace it. */
+    /* Soft edges. */
     filter: blur(20px);
 
     /* Same softness relative to the smaller letters. */
@@ -123,21 +123,19 @@ import { spotifyArtistEmbed } from '../data/site';
   /*
    * "Camera": when an Instagram post is opened, the page pans and zooms toward
    * the feed. The feed script sets --cam-* on <html>; the background in
-   * base.css uses the same values so both move as one.
+   * base.css uses the same values so both move as one. The feed dims them.
    *
-   * Applied to each child rather than .page itself: a transform or filter on
+   * Applied to each child rather than .page itself: a transform on
    * .page would isolate the title from the background and break its blend.
    * Every child starts at the page's top-left, so the same origin lines up.
    */
   .page > * {
     transform-origin: var(--cam-ox, 50%) var(--cam-oy, 50%);
-    transition:
-      transform var(--duration-camera) var(--ease-in-out),
-      filter var(--duration-camera) var(--ease-in-out);
+    transition: transform var(--duration-camera) var(--ease-in-out);
+    will-change: transform;
 
     :global(html[data-ig-open]) & {
       transform: translate(var(--cam-tx), var(--cam-ty)) scale(var(--cam-scale));
-      filter: brightness(0.35) blur(2px);
     }
   }
 
