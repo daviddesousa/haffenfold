@@ -1,27 +1,152 @@
 ---
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
-import Hero from '../components/Hero.astro';
-import BoreDialog from '../components/BoreDialog.astro';
 import MusicEmbed from '../components/MusicEmbed.astro';
-import { featuredRelease, spotifyArtistEmbed } from '../data/site';
+import InstagramFeed from '../components/InstagramFeed.astro';
+import { spotifyArtistEmbed } from '../data/site';
 ---
 
 <Base>
-  <Nav />
-  <Hero listenTarget="audio-player" dialogId="bore-dialog" />
-  <BoreDialog id="bore-dialog" release={featuredRelease} />
-  <main id="audio-player" class="listen-section">
-    <MusicEmbed src={spotifyArtistEmbed} title="Haffenfold on Spotify" />
-  </main>
+  <div class="page">
+    <!-- Marquee: two identical copies scroll left by one copy's width, then loop. -->
+    <h1 class="title" aria-label="haffenfold">
+      <span class="marquee" aria-hidden="true">
+        <span>haffenfold</span>
+        <span>haffenfold</span>
+      </span>
+    </h1>
+    <div class="top">
+      <main class="player">
+        <MusicEmbed src={spotifyArtistEmbed} title="Haffenfold on Spotify" height={152} />
+      </main>
+      <Nav />
+    </div>
+  </div>
+  <!-- Outside .page so the camera zoom below doesn't scale the feed with it. -->
+  <InstagramFeed />
 </Base>
 
 <style>
-  .listen-section {
-    padding: 16px;
+  /*
+   * The title and the top bar share one grid cell that fills the viewport,
+   * so the title sits dead center regardless of the top bar's height. The page
+   * is exactly one screen and never scrolls: anything bigger is clipped, like
+   * the title in short windows or everything during the camera zoom.
+   */
+  .page {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    block-size: 100svh;
+    overflow: clip;
 
-    @media (width >= 536px) {
+    & > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  /*
+   * The title fills the whole cell (text centred inside) so its box starts at
+   * the page's corner, like .top's. The camera below relies on that.
+   */
+  .title {
+    display: grid;
+    align-content: center;
+    overflow: clip;
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    font-weight: normal;
+    line-height: 1;
+    white-space: nowrap;
+
+    /* White text inverts whatever background sits behind it: white on dark, black on light. */
+    mix-blend-mode: difference;
+
+    /* Decorative: no selection, no text cursor, clicks pass straight through. */
+    user-select: none;
+    pointer-events: none;
+
+    /* Phones: sized to the screen height, so two or three letters show at a time. */
+    @media (width < 768px) {
+      font-size: 60svh;
+    }
+  }
+
+  .marquee {
+    display: flex;
+    inline-size: max-content;
+
+    /* Soft edges. On the marquee, not .title, so the camera's filter there doesn't replace it. */
+    filter: blur(20px);
+
+    /* Same softness relative to the smaller letters. */
+    @media (width < 768px) {
+      filter: blur(0.027em);
+    }
+
+    /* Trailing space on each copy keeps the gap even across the loop seam. */
+    & > span {
+      padding-inline-end: 0.5em;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: marquee 30s linear infinite;
+    }
+  }
+
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  /* Player top-left, links top-right. On phones the links sit above a full-width player. */
+  .top {
+    /* Above the title: its marquee transform would otherwise paint over the player and links. */
+    position: relative;
+    z-index: 1;
+    align-self: start;
+    display: grid;
+    gap: var(--space-md);
+    padding: 8px 16px;
+
+    @media (width < 768px) {
+      gap: var(--space-2xs);
+    }
+
+    @media (width >= 768px) {
+      grid-template-columns: minmax(0, 360px) 1fr;
+      align-items: start;
       padding: 30px 40px;
+    }
+  }
+
+  /*
+   * "Camera": when an Instagram post is opened, the page pans and zooms toward
+   * the feed. The feed script sets --cam-* on <html>; the background in
+   * base.css uses the same values so both move as one.
+   *
+   * Applied to each child rather than .page itself: a transform or filter on
+   * .page would isolate the title from the background and break its blend.
+   * Every child starts at the page's top-left, so the same origin lines up.
+   */
+  .page > * {
+    transform-origin: var(--cam-ox, 50%) var(--cam-oy, 50%);
+    transition:
+      transform var(--duration-camera) var(--ease-in-out),
+      filter var(--duration-camera) var(--ease-in-out);
+
+    :global(html[data-ig-open]) & {
+      transform: translate(var(--cam-tx), var(--cam-ty)) scale(var(--cam-scale));
+      filter: brightness(0.35) blur(2px);
+    }
+  }
+
+  .top > :global(nav) {
+    order: -1;
+
+    @media (width >= 768px) {
+      order: 0;
+      justify-self: end;
     }
   }
 </style>

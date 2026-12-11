@@ -16,24 +16,41 @@
   }
 
   body {
+    position: relative; /* the backdrop fills it */
     min-block-size: 100svh;
     font-family: var(--font-body);
     font-size: var(--text-base);
     font-weight: var(--weight-regular);
     color: var(--color-fg);
+  }
 
-    /*
-     * Fixed full-screen background. A pseudo-element replaces
-     * `background-attachment: fixed`, which iOS Safari ignores.
-     */
+  /*
+   * Full-screen background. The element only frames the image: the camera zoom
+   * scales the image inside, so it never overflows the page.
+   */
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-background);
+    overflow: clip;
+    pointer-events: none;
+
     &::before {
       content: '';
-      position: fixed;
+      position: absolute;
       inset: 0;
-      block-size: 100lvh;
-      z-index: var(--z-background);
       background: var(--bg-image) no-repeat center / cover;
-      pointer-events: none;
+
+      /* Follows the page's camera zoom (see index.astro / InstagramFeed). */
+      transform-origin: var(--cam-ox, 50%) var(--cam-oy, 50%);
+      transition:
+        transform var(--duration-camera) var(--ease-in-out),
+        filter var(--duration-camera) var(--ease-in-out);
+    }
+
+    :where(html[data-ig-open]) &::before {
+      transform: translate(var(--cam-tx), var(--cam-ty)) scale(var(--cam-scale));
+      filter: brightness(0.35) blur(2px);
     }
   }
 

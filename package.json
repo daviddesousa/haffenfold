@@ -8,6 +8,8 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "instagram": "node --env-file-if-exists=.env scripts/fetch-instagram.mjs",
+    "prebuild": "npm run instagram",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
@@ -24,7 +26,6 @@
     "lightningcss": "^1.33.0",
     "prettier": "^3.10.1",
     "prettier-plugin-astro": "^1.1.2",
-    "simple-icons": "^16.39.0",
     "typescript": "^6.0.3"
   },
   "browserslist": [

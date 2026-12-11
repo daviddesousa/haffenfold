@@ -1,10 +1,5 @@
 /* Single-purpose helper classes. */
 @layer utilities {
-  .no-select {
-    -webkit-user-select: none;
-    user-select: none;
-  }
-
   /* Visually hidden but still read by screen readers */
   .sr-only {
     position: absolute;

@@ -13,6 +13,10 @@ export default defineConfig({
   site: 'https://haffenfold.com',
   server: { host: '127.0.0.1' },
 
+  // Hidden while the layout is being designed so it doesn't cover the bottom
+  // of the page. TODO: re-enable once the redesign goes live.
+  devToolbar: { enabled: false },
+
   // Self-hosted, preloaded web fonts with metric-matched fallbacks.
   // https://docs.astro.build/en/guides/fonts/
   fonts: [
@@ -24,6 +28,22 @@ export default defineConfig({
       styles: ['normal'],
       subsets: ['latin'],
       fallbacks: ['system-ui', 'sans-serif'],
+    },
+    {
+      // Display face for the site title. Single weight, so no faux bold.
+      provider: fontProviders.local(),
+      name: 'Felony Condensed',
+      cssVariable: '--font-felony',
+      fallbacks: ['Impact', 'sans-serif'],
+      options: {
+        variants: [
+          {
+            src: ['./src/assets/fonts/FelonyCondensed.woff2'],
+            weight: 'normal',
+            style: 'normal',
+          },
+        ],
+      },
     },
   ],
 
