@@ -37,6 +37,11 @@ import { spotifyArtistEmbed } from '../data/site';
 
     grid-template-columns: minmax(0, 1fr);
 
+    /* Phones widen the viewport to fit overflow, which the camera zoom would cause. */
+    @media (width < 768px) {
+      overflow: clip;
+    }
+
     & > * {
       grid-area: 1 / 1;
     }
@@ -62,6 +67,11 @@ import { spotifyArtistEmbed } from '../data/site';
     /* Decorative: no selection, no text cursor, clicks pass straight through. */
     user-select: none;
     pointer-events: none;
+
+    /* Phones: sized to the screen height, so two or three letters show at a time. */
+    @media (width < 768px) {
+      font-size: 60svh;
+    }
   }
 
   .marquee {
@@ -70,6 +80,11 @@ import { spotifyArtistEmbed } from '../data/site';
 
     /* Soft edges. On the marquee, not .title, so the camera's filter there doesn't replace it. */
     filter: blur(20px);
+
+    /* Same softness relative to the smaller letters. */
+    @media (width < 768px) {
+      filter: blur(0.027em);
+    }
 
     /* Trailing space on each copy keeps the gap even across the loop seam. */
     & > span {
@@ -87,7 +102,7 @@ import { spotifyArtistEmbed } from '../data/site';
     }
   }
 
-  /* Player top-left, links top-right. On narrow screens the links sit above the player. */
+  /* Player top-left, links top-right. On phones the links sit above a full-width player. */
   .top {
     /* Above the title: its marquee transform would otherwise paint over the player and links. */
     position: relative;
@@ -95,9 +110,13 @@ import { spotifyArtistEmbed } from '../data/site';
     align-self: start;
     display: grid;
     gap: var(--space-md);
-    padding: 15px 16px;
+    padding: 8px 16px;
 
-    @media (width >= 536px) {
+    @media (width < 768px) {
+      gap: var(--space-2xs);
+    }
+
+    @media (width >= 768px) {
       grid-template-columns: minmax(0, 360px) 1fr;
       align-items: start;
       padding: 30px 40px;
@@ -132,10 +151,10 @@ import { spotifyArtistEmbed } from '../data/site';
 
   .top > :global(nav) {
     order: -1;
-    justify-self: end;
 
-    @media (width >= 536px) {
+    @media (width >= 768px) {
       order: 0;
+      justify-self: end;
     }
   }
 </style>

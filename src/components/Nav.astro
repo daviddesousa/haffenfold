@@ -23,10 +23,20 @@ import { navLinks } from '../data/site';
     list-style: none;
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-xs) 1.25rem;
+    justify-content: space-between;
+    gap: 0 var(--space-sm);
 
-    @media (width >= 536px) {
+    /* Phones: taller links, so they're easy to tap. */
+    @media (width < 768px) {
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: 44px;
+      }
+    }
+
+    @media (width >= 768px) {
+      justify-content: flex-end;
       gap: var(--space-xs) 1.8rem;
     }
   }

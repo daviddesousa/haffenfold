@@ -12,6 +12,8 @@
  * There, posts come in batches (pages) of 5: scrolling steps through a page,
  * and stepping past its end swaps the next page in. The neighbouring pages'
  * nearest posts peek in from the top and bottom edges as a hint there's more.
+ * On touch, swiping sideways loops through the page's posts, and swiping up or
+ * down swaps in the next or previous page.
  */
 import { Image } from 'astro:assets';
 import { instagramPosts } from '../data/instagram';
@@ -115,9 +117,6 @@ const imageWidths = (size: number, original: number) => {
         {post.author && <span> · with @{post.author}</span>}
       </p>
       <p class="text">{post.caption}</p>
-      <a class="cta" href={post.href} target="_blank" rel="noopener noreferrer">
-        View on Instagram <span aria-hidden="true">↗</span>
-      </a>
     </article>
   ))}
 </section>
@@ -145,7 +144,6 @@ const imageWidths = (size: number, original: number) => {
 
     const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
     const last = items.length - 1;
-    const heroHeight = () => Math.min(innerHeight * 0.76, 720);
 
     /** FLIP: animate every item from where it was to where `change` puts it. */
     const morph = (change: () => void) => {
@@ -184,14 +182,19 @@ const imageWidths = (size: number, original: number) => {
     /** Show the caption for `index` (or none) and size the caption column for it. */
     const showCaption = (index: number | null) => {
       captions.forEach((c, i) => (c.hidden = i !== index));
-      if (index !== null) feed.style.setProperty('--active-ratio', String(ratios[index]));
+      if (index === null) return;
+      feed.style.setProperty('--active-ratio', String(ratios[index]));
+      // Phones: long captions scroll in place.
+      const text = captions[index]!.querySelector<HTMLElement>('.text')!;
+      captions[index]!.scrollTop = text.scrollTop = 0;
+      text.toggleAttribute('data-scrolls', text.scrollHeight > text.clientHeight + 1);
     };
 
     /** Let the browser pick a big enough image for the post in focus. */
     const updateSizes = (index: number) => {
       const img = items[index]!.querySelector('img')!;
       img.loading = 'eager';
-      img.sizes = `${Math.ceil(heroHeight() * ratios[index]!)}px`;
+      img.sizes = `${items[index]!.offsetWidth}px`;
     };
 
     /**
@@ -295,14 +298,26 @@ const imageWidths = (size: number, original: number) => {
       event.preventDefault();
     });
 
-    // Wheel / trackpad: one post per scroll gesture.
+    /** The part of a too-long caption that scrolls (the whole caption, or on phones its text). */
+    const scrollerAt = (target: EventTarget | null) => {
+      const caption = (target as Element).closest('[data-caption]');
+      if (!caption) return undefined;
+      return [caption, caption.querySelector('.text')!].find(
+        (el) =>
+          getComputedStyle(el).overflowY !== 'visible' && el.scrollHeight > el.clientHeight + 1,
+      );
+    };
+
+    // Wheel / trackpad: one post per scroll gesture, except over the caption,
+    // which scrolls if it's long and never changes post.
     let wheelSum = 0;
     let lastStep = 0;
     addEventListener(
       'wheel',
       (event) => {
-        if (active === null) return;
+        if (active === null || scrollerAt(event.target)) return;
         event.preventDefault();
+        if ((event.target as Element).closest('[data-caption]')) return;
         const dy = event.deltaY * (event.deltaMode === 1 ? 40 : 1);
         const now = performance.now();
         if (now - lastStep < 550) return; // let the last move land
@@ -314,6 +329,77 @@ const imageWidths = (size: number, original: number) => {
       },
       { passive: false },
     );
+
+    /** Step through the current page only, looping at its ends. */
+    const stepInPage = (from: number, step: number) => {
+      const start = Math.floor(from / BATCH) * BATCH;
+      const count = Math.min(BATCH, items.length - start);
+      select(start + ((from - start + step + count) % count));
+    };
+
+    /** Swap pages, landing on the post that was peeking in from that side. */
+    const stepPage = (from: number, step: number) => {
+      const start = Math.floor(from / BATCH) * BATCH;
+      const target = step > 0 ? start + BATCH : start - 1;
+      if (target >= 0 && target <= last) select(target);
+    };
+
+    // Touch, one move per swipe: sideways changes post, up or down changes page.
+    // A long caption scrolls first; swiping on from its end changes page too.
+    // Touch events, as pointer events stop once the browser starts scrolling.
+    const SWIPE = 40; // px
+    let swipe: { x: number; y: number; roomUp: boolean; roomDown: boolean } | null = null;
+    let swiped = false;
+    feed.addEventListener(
+      'touchstart',
+      (event) => {
+        swiped = false;
+        swipe = null;
+        const touch = event.touches[0];
+        if (active === null || !touch || event.touches.length > 1) return;
+        const el = scrollerAt(event.target);
+        swipe = {
+          x: touch.clientX,
+          y: touch.clientY,
+          roomUp: !!el && el.scrollTop > 1,
+          roomDown: !!el && el.scrollTop + el.clientHeight < el.scrollHeight - 1,
+        };
+      },
+      { passive: true },
+    );
+    feed.addEventListener(
+      'touchmove',
+      (event) => {
+        const touch = event.touches[0];
+        if (active === null || !swipe || !touch) return;
+        const dx = touch.clientX - swipe.x;
+        const dy = touch.clientY - swipe.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE) return;
+        const { roomUp, roomDown } = swipe;
+        swipe = null;
+        swiped = true;
+        if (Math.abs(dx) > Math.abs(dy)) stepInPage(active, dx < 0 ? 1 : -1);
+        else if (dy < 0 ? !roomDown : !roomUp) stepPage(active, dy < 0 ? 1 : -1);
+      },
+      { passive: true },
+    );
+    ['touchend', 'touchcancel'].forEach((type) =>
+      feed.addEventListener(type, () => {
+        swipe = null;
+        setTimeout(() => (swiped = false), 300); // the stray click comes right after, if at all
+      }),
+    );
+    // A swipe that started on a post must not also count as a tap on it.
+    feed.addEventListener(
+      'click',
+      (event) => {
+        if (!swiped) return;
+        swiped = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      { capture: true },
+    );
   }
 </script>
 
@@ -323,6 +409,13 @@ const imageWidths = (size: number, original: number) => {
     --hero-h: min(76svh, 720px);
     --hero-w: calc(var(--hero-h) * var(--active-ratio, 0.75));
     --thumb-open: 10vw;
+
+    /* Phones: the post sits in a band below the close button, caption underneath. */
+    @media (width < 768px) {
+      --hero-top: 60px;
+      --hero-h: 50svh;
+      --thumb-open: 22vw;
+    }
 
     position: fixed;
     inset-block-end: 0;
@@ -336,11 +429,17 @@ const imageWidths = (size: number, original: number) => {
     aspect-ratio: 1;
     list-style: none;
 
+    /* Phones: the full width, or whatever height is left below the links and player. */
+    @media (width < 768px) {
+      inline-size: min(100vw, 100svh - 220px);
+    }
+
     .feed[data-open] & {
       position: fixed;
       inset: 0;
       inline-size: auto;
       aspect-ratio: auto;
+      touch-action: none; /* swipes change post or page (see script) */
     }
   }
 
@@ -456,6 +555,40 @@ const imageWidths = (size: number, original: number) => {
       inset-block-start: auto;
       inset-block-end: calc(100% - 7svh);
     }
+
+    /*
+     * Phones: the post fills its band as far as the width allows, centred in it.
+     * The rest of its batch tucks behind, half off the left and right edges.
+     */
+    @media (width < 768px) {
+      &[data-slot='0'] {
+        --w: min(var(--hero-h) * var(--ratio), 78vw);
+
+        inline-size: var(--w);
+        inset-inline-start: calc(50% - var(--w) / 2);
+        inset-block-start: calc(var(--hero-top) + (var(--hero-h) - var(--w) / var(--ratio)) / 2);
+      }
+      &[data-slot='1'],
+      &[data-slot='2'] {
+        inset-inline-start: -9vw;
+      }
+      &[data-slot='3'],
+      &[data-slot='4'] {
+        inset-inline-end: -9vw;
+      }
+      &[data-slot='1'] {
+        inset-block-start: 13svh;
+      }
+      &[data-slot='2'] {
+        inset-block: 37svh auto;
+      }
+      &[data-slot='3'] {
+        inset-block-start: 10svh;
+      }
+      &[data-slot='4'] {
+        inset-block: 34svh auto;
+      }
+    }
   }
 
   .item a {
@@ -499,6 +632,7 @@ const imageWidths = (size: number, original: number) => {
     background: none;
     border: 0;
     cursor: pointer;
+    touch-action: none;
     opacity: 1;
     transition:
       opacity var(--duration-base) var(--ease-out) var(--duration-base),
@@ -514,6 +648,11 @@ const imageWidths = (size: number, original: number) => {
 
     &:hover {
       scale: 1.15;
+    }
+
+    @media (width < 768px) {
+      inset-block-start: 6px;
+      inset-inline-start: 6px;
     }
 
     svg {
@@ -532,6 +671,8 @@ const imageWidths = (size: number, original: number) => {
     max-inline-size: min(32ch, calc(50vw - var(--hero-w) / 2 - 13vw));
     max-block-size: 70svh;
     overflow-y: auto;
+    overscroll-behavior: none;
+    touch-action: pan-y; /* sideways swipes change post */
     translate: 0 -50%;
     text-shadow: 0 1px 12px rgb(0 0 0 / 0.5);
     opacity: 1;
@@ -542,6 +683,24 @@ const imageWidths = (size: number, original: number) => {
     @starting-style {
       opacity: 0;
       translate: 16px -50%;
+    }
+
+    /* Phones: under the post, down to the peeking one. Only the text scrolls. */
+    @media (width < 768px) {
+      inset-block: calc(var(--hero-top) + var(--hero-h) + 16px) calc(7svh + 12px);
+      inset-inline: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      max-inline-size: none;
+      max-block-size: none;
+      overflow: visible;
+      translate: none;
+      touch-action: none;
+
+      @starting-style {
+        translate: 0 16px;
+      }
     }
 
     &[hidden] {
@@ -555,25 +714,23 @@ const imageWidths = (size: number, original: number) => {
   }
 
   .text {
-    margin-block: var(--space-sm) var(--space-lg);
+    margin-block-start: var(--space-sm);
     font-size: var(--text-sm); /* 14px */
     line-height: 1.5;
     white-space: pre-line;
     overflow-wrap: anywhere;
-  }
 
-  .cta {
-    display: inline-block;
-    font-size: var(--text-sm);
-    padding-block-end: 2px;
-    font-weight: var(--weight-bold);
-    border-block-end: 1px solid currentColor;
+    @media (width < 768px) {
+      min-block-size: 0;
+      margin-block-start: var(--space-2xs);
+      overflow-y: auto;
+      overscroll-behavior: none;
 
-    @media (hover: hover) {
-      &:hover {
-        color: var(--color-fg);
-        border-color: currentColor;
-        opacity: 0.75;
+      /* Too long to fit: fade the last line to show there's more. */
+      &[data-scrolls] {
+        padding-block-end: 20px;
+        touch-action: pan-y;
+        mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
       }
     }
   }

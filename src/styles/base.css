@@ -21,19 +21,27 @@
     font-size: var(--text-base);
     font-weight: var(--weight-regular);
     color: var(--color-fg);
+  }
 
-    /*
-     * Fixed full-screen background. A pseudo-element replaces
-     * `background-attachment: fixed`, which iOS Safari ignores.
-     */
+  /*
+   * Fixed full-screen background. An element replaces
+   * `background-attachment: fixed`, which iOS Safari ignores. It only frames
+   * the image: the camera zoom scales the image inside, so it never overflows
+   * the viewport (phones would widen the viewport to fit it).
+   */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    block-size: 100lvh;
+    z-index: var(--z-background);
+    overflow: clip;
+    pointer-events: none;
+
     &::before {
       content: '';
-      position: fixed;
+      position: absolute;
       inset: 0;
-      block-size: 100lvh;
-      z-index: var(--z-background);
       background: var(--bg-image) no-repeat center / cover;
-      pointer-events: none;
 
       /* Follows the page's camera zoom (see index.astro / InstagramFeed). */
       transform-origin: var(--cam-ox, 50%) var(--cam-oy, 50%);
