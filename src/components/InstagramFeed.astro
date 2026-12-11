@@ -246,13 +246,14 @@ const imageWidths = (size: number, original: number) => {
       video.load();
       video.hidden = true;
       delete item.dataset.playing;
-      if (hadFocus) item.querySelector<HTMLElement>('[data-play]')!.focus({ preventScroll: true });
+      const next = 'failed' in item.dataset ? 'a' : '[data-play]';
+      if (hadFocus) item.querySelector<HTMLElement>(next)!.focus({ preventScroll: true });
     };
 
-    /** Play the reel in `item`. Returns false if it has no video. */
+    /** Play the reel in `item`. Returns false if it has no video, or one that failed. */
     const playVideo = (item: HTMLElement) => {
       const video = item.querySelector('video');
-      if (!video) return false;
+      if (!video || 'failed' in item.dataset) return false;
       stopVideo();
       playing = video;
       item.dataset.playing = '';
@@ -269,8 +270,11 @@ const imageWidths = (size: number, original: number) => {
       video?.addEventListener('ended', () => {
         if (!document.fullscreenElement) stopVideo();
       });
+      // Without its play button, the cover is a plain link to Instagram again.
       video?.addEventListener('error', () => {
-        if (playing === video) stopVideo();
+        if (playing !== video) return;
+        el.dataset.failed = '';
+        stopVideo();
       });
     });
 
@@ -571,7 +575,7 @@ const imageWidths = (size: number, original: number) => {
     cursor: pointer;
     transition: scale var(--duration-fast) var(--ease-out);
 
-    .item[data-slot='0']:not([data-playing]) & {
+    .item[data-slot='0']:not([data-playing], [data-failed]) & {
       display: grid;
     }
 
@@ -592,7 +596,7 @@ const imageWidths = (size: number, original: number) => {
     }
   }
 
-  .item[data-slot='0'] .play {
+  .item:is([data-slot='0'], [data-failed]) .play {
     display: none;
   }
 
